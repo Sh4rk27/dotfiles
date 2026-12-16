@@ -130,3 +130,82 @@ Zoho Mail, LibreOffice (.bak) y otros archivos temporales.
   4. Abrir una terminal y verificar zsh + powerlevel10k:
        echo "$SHELL"
        ls -la ~/.zshrc
+
+---
+
+## Troubleshooting
+
+### 1. Modulos de Wi-Fi, Ethernet o VPN no cambian o muestran error en equipo nuevo
+Explicacion: Los nombres de interfaces de red (por ejemplo enp2s0, eth0, wlan0,
+wlp3s0) y de interfaces VPN (tun0, ppp0, etc.) cambian segun el hardware o el
+cliente VPN instalado. Si un script busca un nombre fijo que no existe en el
+nuevo equipo, puede no mostrar datos o marcar desconectado.
+
+Pasos para revisarlo y solucionarlo:
+  1. Listar las interfaces de red y de tunel activas en el equipo:
+       ip -br link
+       ip -br addr
+  2. Revisar los scripts de red y VPN en ~/.config/bin/ y ~/.config/polybar/scripts/:
+       grep -rnE "wlan|eth|enp|wl|tun|ppp|wg|ifconfig|ip " ~/.config/bin/ ~/.config/polybar/
+  3. Actualizar el nombre de interfaz o criterio de deteccion en el script correspondiente
+     y comprobar su salida directa en terminal antes de recargar Polybar:
+       ~/.config/bin/wireless_status.sh 2>/dev/null || true
+       ~/.config/bin/ethernet_status.sh 2>/dev/null || true
+       ~/.config/bin/vpn-CCP.sh 2>/dev/null || true
+  4. Recargar Polybar para aplicar el cambio visual:
+       ~/.config/polybar/launch.sh &
+
+Verificacion: Los modulos de Wi-Fi, Ethernet y VPN reflejan el estado real de
+red y tunel sin mensajes de error en la barra ni en la terminal.
+
+### 2. Resolucion o pantallas externas no cargan bien (monitor_setup.sh / set_res.sh)
+Explicacion: Los conectores de video (como eDP-1, HDMI-1 o DP-1) varian entre
+equipos y cables. Si el script referencia un nombre de salida que no existe,
+xrandr devolvera error y no aplicara la disposicion esperada.
+
+Pasos para revisarlo y solucionarlo:
+  1. Consultar los nombres exactos de pantallas conectadas y resoluciones soportadas:
+       xrandr --query | grep -E " connected|prom|x"
+  2. Inspeccionar los scripts de pantalla en ~/.config/bspwm/scripts/ y ~/.config/bin/:
+       ls -la ~/.config/bspwm/scripts/ ~/.config/bin/set_res.sh ~/.config/bin/disconnect_monitor.sh 2>/dev/null
+  3. Ajustar los nombres de salida (eDP-1, HDMI-1, etc.) y resoluciones segun xrandr,
+     luego ejecutar el script manualmente y reajustar Bspwm:
+       ~/.config/bspwm/scripts/monitor_setup.sh 2>/dev/null || true
+       bspc wm -r
+
+Verificacion: Ambas pantallas o la pantalla principal muestran la resolucion
+correcta y los escritorios de Bspwm se distribuyen sin errores.
+
+### 3. Carpetas de repositorios anidados vacias o incompletas (picom/blue-sky, nvim)
+Explicacion: Un repositorio clonado no descarga automaticamente el contenido de
+repositorios independientes anidados o gitlinks que no forman parte del arbol
+principal del commit.
+
+Pasos para revisarlo y solucionarlo:
+  1. Revisar si ~/.config/picom/blue-sky o ~/.config/nvim estan vacios o incompletos:
+       ls -la ~/.config/picom/blue-sky ~/.config/nvim
+  2. Si ~/.config/nvim no tiene la configuracion esperada, clonar o copiar la
+     configuracion deseada y sincronizarla a /root/.config/nvim:
+       mkdir -p ~/.config/nvim /root/.config/nvim
+       sudo cp -rf ~/.config/nvim/. /root/.config/nvim/
+  3. Si picom/blue-sky requiere su configuracion, verificar picom.conf en ~/.config/picom/:
+       ls -la ~/.config/picom/picom.conf ~/.config/picom/blue-sky/picom.conf 2>/dev/null
+
+Verificacion: Picom inicia sin errores de configuracion y Neovim abre tanto para
+el usuario actual como con sudo.
+
+### 4. Scripts que no hacen nada o arrojan "Permission denied"
+Explicacion: Al copiar o crear archivos nuevos en Linux, pueden perder el bit de
+ejecucion (+x) o carecer de un interprete valido en la primera linea (shebang).
+
+Pasos para revisarlo y solucionarlo:
+  1. Verificar permisos y primera linea de los scripts afectados:
+       ls -la ~/.local/bin/ ~/.config/bin/ ~/.config/polybar/launch.sh
+       head -n 1 ~/.local/bin/*.sh ~/.config/bin/*.sh 2>/dev/null
+  2. Asignar permiso de ejecucion a los scripts:
+       chmod +x ~/.local/bin/*.sh ~/.config/bin/* ~/.config/polybar/launch.sh ~/.config/polybar/scripts/* ~/.config/bspwm/bspwmrc 2>/dev/null
+  3. Validar sintaxis Bash antes de ejecutarlos:
+       bash -n ~/.local/bin/backup_dotfiles.sh ~/.local/bin/scratchpad.sh ~/.config/InstallScript/install-BRPWM-RW-V2.2.sh
+
+Verificacion: Los comandos se ejecutan directamente por su ruta o nombre sin
+"Permission denied" ni errores de sintaxis.

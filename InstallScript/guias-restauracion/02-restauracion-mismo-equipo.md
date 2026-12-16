@@ -91,3 +91,58 @@ Resultado esperado en dotfiles_backup.log:
 Si necesitas recargar Bspwm o Polybar sin reiniciar la laptop:
   bspc wm -r
   ~/.config/polybar/launch.sh &
+
+---
+
+## Troubleshooting
+
+### 1. Modulos de red o VPN dejan de actualizarse tras cambios de red o VPN
+Explicacion: Cambios de interfaz de red, reconexiones o actualizaciones del
+cliente VPN pueden modificar la interfaz activa o el estado del tunel que lee
+el script de Polybar.
+
+Pasos para revisarlo y solucionarlo:
+  1. Comprobar interfaces y direcciones actuales:
+       ip -br link && ip -br addr
+  2. Probar directamente los scripts asociados en ~/.config/bin/ y ~/.config/polybar/scripts/:
+       ~/.config/bin/wireless_status.sh 2>/dev/null || true
+       ~/.config/bin/ethernet_status.sh 2>/dev/null || true
+       ~/.config/bin/vpn-CCP.sh 2>/dev/null || true
+  3. Si el nombre de interfaz o proceso cambio, corregir el script y relanzar Polybar:
+       ~/.config/polybar/launch.sh &
+
+Verificacion: Los modulos de Wi-Fi, Ethernet y VPN en Polybar muestran el estado
+actualizado y coinciden con ip -br addr.
+
+### 2. Cambios locales sin commit o aviso en picom/blue-sky
+Explicacion: picom/blue-sky es un repositorio independiente dentro de ~/.config/picom;
+los cambios hechos ahi dentro aparecen como modificados en el repo anidado y no
+se suben automaticamente con el commit de ~/.config.
+
+Pasos para revisarlo y solucionarlo:
+  1. Revisar el estado dentro de ~/.config/picom/blue-sky:
+       git -C ~/.config/picom/blue-sky status --short
+  2. Si deseas conservar el cambio en ese repo, revisa su remoto y haz commit ahi
+     mismo; si no, verifica que ~/.config/picom/picom.conf sea el archivo activo.
+
+Verificacion: Sabes con certeza si el cambio en picom/blue-sky esta guardado o
+si tu sesion usa ~/.config/picom/picom.conf.
+
+### 3. El respaldo mensual automatico no sube o marca error en el log
+Explicacion: Puede ocurrir por falta de conectividad temporal, autenticacion de
+Git pendiente o porque ya existe la marca del mes actual en dotfiles_last_backup.
+
+Pasos para revisarlo y solucionarlo:
+  1. Leer el registro y la marca mensual:
+       cat ~/.local/state/dotfiles_backup.log 2>/dev/null || true
+       cat ~/.local/state/dotfiles_last_backup 2>/dev/null || true
+  2. Probar conectividad y sincronizacion manual:
+       ping -c 2 1.1.1.1
+       cd ~/.config && git status --short && git push origin master
+  3. Forzar una nueva ejecucion del script si necesitas probarlo de inmediato:
+       rm -f ~/.local/state/dotfiles_last_backup
+       ~/.local/bin/backup_dotfiles.sh
+       cat ~/.local/state/dotfiles_backup.log
+
+Verificacion: dotfiles_backup.log registra una linea con OK y el ultimo commit
+aparece reflejado en origin/master.
