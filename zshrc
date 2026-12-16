@@ -1,3 +1,4 @@
+
 # ------------------------------------------------------------------------------
 # 1. INSTANT PROMPT (Debe ir al principio absoluto)
 # ------------------------------------------------------------------------------
@@ -21,10 +22,17 @@ export PATH="$HOME/.fzf/bin:$HOME/.local/bin:/usr/local/sbin:/usr/local/bin:/usr
 # 3. CONFIGURACIÓN DE LA SHELL
 # ------------------------------------------------------------------------------
 setopt histignorealldups sharehistory
-bindkey -e
-HISTSIZE=1000
-SAVEHIST=1000
 HISTFILE=~/.zsh_history
+HISTSIZE=1000000
+SAVEHIST=1000000
+
+setopt HIST_IGNORE_ALL_DUPS     # Borra la versión vieja si ejecutas el comando de nuevo
+setopt HIST_IGNORE_SPACE        # No guarda comandos que empiecen con espacio (útil para contraseñas)
+setopt HIST_FIND_NO_DUPS        # No muestra duplicados al buscar en el historial
+setopt HIST_SAVE_NO_DUPS        # No escribe líneas duplicadas en el archivo .zsh_history
+setopt SHARE_HISTORY            # Comparte el historial en tiempo real entre terminales
+
+bindkey -e
 
 # Inicializar sistemas de completado
 autoload -Uz compinit promptinit
@@ -52,6 +60,18 @@ if [[ -f ~/.fzf.zsh ]]; then
   source ~/.fzf.zsh
 fi
 
+# Búsqueda ultra rápida en el historial de 1M con FZF
+fzf-history-widget() {
+  local selected
+  selected=$(fc -rl 1 | awk '{$1=""; print $0}' | sed 's/^[ \t]*//' | fzf --height 40% --layout=reverse --query="$LBUFFER" --prompt="Historial > ")
+  if [[ -n "$selected" ]]; then
+    LBUFFER="$selected"
+  fi
+  zle reset-prompt
+}
+zle -N fzf-history-widget
+bindkey '^R' fzf-history-widget
+
 # ------------------------------------------------------------------------------
 # 5. TEMA Y PLUGINS MANUALES
 # ------------------------------------------------------------------------------
@@ -76,6 +96,19 @@ alias catn='/usr/bin/cat'
 alias nvim='XDG_CONFIG_HOME=/root/.config nvim'
 alias fixwm='pkill -USR1 -x sxhkd && bspc wm -r && ~/.config/polybar/launch.sh'
 alias limpiar_ram='sudo sync && echo 3 | sudo tee /proc/sys/vm/drop_caches && dunstify -u low "Memoria RAM" "Caché liberada correctamente" -i processor'
+
+# Copiar la ruta actual exactita al portapapeles
+alias cdir='pwd | tr -d "\n" | xclip -sel clip && dunstify -u low "Ruta Copiada" "$(pwd)" -i edit-copy'
+
+# Ver puertos en escucha de forma clara
+alias ports='netstat -tulanp 2>/dev/null || ss -tulanp'
+
+# Aliases para Git rápido
+alias gs='git status -sb'
+alias gl='git log --oneline --graph --decorate -n 15'
+
+# Abrir Arhivo de Atajos con lectura elegante usando glow
+alias bspwm-rw='glow -s dark ~/.config/cheat-sheet.md -p'
 
 # ------------------------------------------------------------------------------
 # 7. FUNCIONES (mkt, extractPorts, man, fzf-lovely, rmk)
@@ -111,6 +144,27 @@ fzf-lovely() {
 }
 
 rmk() { scrub -p dod $1; shred -zun 10 -v $1; }
+
+# Buscador interactivo de contraseñas pass + fzf
+passfzf() {
+  local prefix="${PASSWORD_STORE_DIR:-$HOME/.password-store}"
+  local entry
+  entry=$(find "$prefix" -type f -name "*.gpg" | sed "s|^$prefix/||; s|\.gpg$||" | fzf --prompt="Contraseña ❯ ")
+  if [ -n "$entry" ]; then
+    pass -c "$entry"
+  fi
+}
+alias passf='passfzf'
+
+# Notificar cuando un comando demore más de 10 segundos
+zsh_notify_long_command() {
+  local cmd_time=$(( SECONDS - cmd_start_time ))
+  if [[ $cmd_time -gt 10 ]]; then
+    dunstify -u normal "PROCESO FINALIZADO" "Ejecutado en ${cmd_time}s" -i terminal
+  fi
+}
+preexec() { cmd_start_time=$SECONDS }
+precmd() { zsh_notify_long_command }
 
 # Alias para gestión de resolución y monitores
 alias res='~/.config/bin/set_res.sh'
@@ -243,3 +297,40 @@ gemini() {
     echo "No se seleccionó ningún archivo."
   fi
 }
+
+sed -i '/cat << '\''EOF'\'' >> ~\/.zshrc/,$d' ~/.zshrc
+
+
+# --- GESTOR DE TUNELES CHECK POINT SNX ---
+vpn-status() {
+    ip addr show tunsnx 2>/dev/null || echo "Sin túnel SNX activo"
+}
+vpn-off() {
+    sudo snx -d
+}
+# Perfiles por cliente (duplica esta línea para cada cliente nuevo)
+alias vpn-CCP='snx -s 201.151.226.194 -u soportekymax1'
+#alias vpn-cliente2='snx -s 200.x.x.x -u tu_usuario'
+
+# --- GESTOR MULTI-CLIENTE FORTIVPN ---
+forti-vpn() {
+    local config_dir="$HOME/.config/fortivpn"
+    if [[ -z "$1" ]]; then
+        echo "Uso: forti-vpn <nombre_perfil>"
+        echo "Perfiles disponibles:"
+        ls -1 "$config_dir"/*.conf 2>/dev/null | xargs -n 1 basename | sed 's/\.conf$//'
+        return 1
+    fi
+    local profile="$config_dir/$1.conf"
+    if [[ ! -f "$profile" ]]; then
+        echo "Error: No existe el perfil '$profile'"
+        return 1
+    fi
+    sudo openfortivpn -c "$profile"
+}
+
+# Alias activos de clientes FortiVPN
+alias vpn-RCO='forti-vpn RCO'
+
+# Plantilla comentada para futuros clientes (descomenta y duplica cuando agregues uno)
+# alias vpn-Intecfra='forti-vpn NUEVOCLIENTE'
